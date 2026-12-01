@@ -34,6 +34,7 @@ type StartupProgress,
 } from "./startup/initializeRenderer";
 // Tailwind entry first; styles.css stays unlayered so its legacy rules win
 // over Tailwind's layered output wherever both match (see app.css header).
+import { installHoverTips } from "./lib/hoverTips";
 import "./app.css";
 import "./styles.css";
 
@@ -51,6 +52,7 @@ const showSplashDebugControl =
   import.meta.env.DEV || import.meta.env.VITE_WEFTCUT_E2E === "1";
 
 const root = document.getElementById("root");
+installHoverTips();
 if (!root) throw new Error("#root missing from index.html");
 
 // macOS uses `titleBarStyle: 'hidden'`, so the window keeps the OS-drawn traffic

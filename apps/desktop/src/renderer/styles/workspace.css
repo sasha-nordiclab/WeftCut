@@ -293,6 +293,29 @@
   cursor: grabbing;
 }
 
+/* The app-wide tooltip (`lib/hoverTips.ts`), in the Quick Actions tooltip's
+   dress. Fixed and inert: it is placed from the control's box and must never
+   take a pointer event meant for what is under it. */
+.app-hover-tip {
+  position: fixed;
+  z-index: calc(var(--layer-menu) + 1);
+  pointer-events: none;
+  max-width: calc(320 * var(--ui-px));
+  padding: calc(6 * var(--ui-px)) calc(9 * var(--ui-px));
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  font-size: var(--font-size-body);
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow-menu);
+}
+.app-hover-tip[hidden] {
+  display: none;
+}
+
 /* A Quick Actions button's tooltip: its name or state, then its key. */
 .weft-quick-action-tip {
   display: flex;

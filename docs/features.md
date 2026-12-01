@@ -1440,6 +1440,24 @@ minimized (*Show WeftCut* brings the editor forward). It speaks the app's
 language. Routes, key and wire: [mcp.md § Companion page](mcp.md#companion-page);
 why a page: [ADR 0168](adr/0168-the-preview-beside-an-agents-chat-is-a-page-or-a-panel-view.md).
 
+## Tooltips
+
+Every control that names itself with a `title` shows that text in one app-wide
+tooltip (`renderer/lib/hoverTips.ts`) instead of the native one, which waits
+about a second: a quarter of a second over a control (button, tab, switch,
+link, field), 0.9 s over anything else, so the detail on a clip or a badge does
+not flicker up while editing. It opens below the control, above it when there
+is no room, and never off the window's sides. Moving on to another control
+within 0.6 s of one closing opens the next at once. A press, a key, a wheel or
+a scroll closes it, and nothing opens during a drag. An icon-only control with
+an `aria-label` and no `title` gets the label as its tooltip.
+
+The takeover happens at hover: the `title` moves to `data-hover-tip` (left in
+place, the native tooltip would open as well), and becomes the element's
+`aria-label` where it was its only name, kept in step when the title changes.
+Over an anchor wider than a control (a clip, a lane's edge) the tooltip follows
+the pointer along it. Call sites keep writing `title`.
+
 ## Quick Actions tooltips
 
 A Quick Actions button is an icon and nothing else, so its tooltip is where its
