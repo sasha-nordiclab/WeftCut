@@ -113,6 +113,12 @@ export interface AppSettings {
   /// is proxied either way. App-level: it describes THIS machine's decode
   /// headroom. Default true.
   build_quick_proxies_on_import: boolean;
+  /// Extract the timeline's filmstrip tiles in the background, ahead of the
+  /// strips that will show them (docs/timeline-content-preview.md#prewarm).
+  /// Off, a tile is extracted when a clip first shows it. App-level: the cost
+  /// is this machine's CPU, and the tiles land in each project's own cache.
+  /// Default true.
+  prewarm_timeline_thumbnails: boolean;
   /// Media-pool card arrangement (see MediaPoolLayout). App-level: it's a
   /// browsing preference of this user, not a property of any project.
   media_pool_layout: MediaPoolLayout;
@@ -206,6 +212,7 @@ export interface AppSettingsPatch {
   decode_engine?: "auto" | "ffmpeg" | "webcodecs";
   playback_resolution?: PlaybackResolution;
   build_quick_proxies_on_import?: boolean;
+  prewarm_timeline_thumbnails?: boolean;
   media_pool_layout?: MediaPoolLayout;
   timeline_wheel_axis?: TimelineWheelAxis;
   timeline_follow_playhead?: boolean;
@@ -253,6 +260,7 @@ export const APP_SETTINGS_DEFAULTS: AppSettings = {
   decode_engine: "auto",
   playback_resolution: "full",
   build_quick_proxies_on_import: true,
+  prewarm_timeline_thumbnails: true,
   media_pool_layout: "large",
   // Horizontal, matching Premiere's `Timeline Mouse Scrolling` default and
   // Resolve's Edit page. On a clip-along-time timeline the horizontal axis is

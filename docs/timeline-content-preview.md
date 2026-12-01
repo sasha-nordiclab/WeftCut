@@ -79,6 +79,41 @@ The source is chosen by `filmstrip_decode_source`
 - `<src>` is part of the key, so a route change re-extracts. Old tiles age out
   through the disk LRU.
 
+## Prewarm
+
+A tile that is not on disk is cut from the source by ffmpeg when a strip first
+asks for it, so the first visit to a stretch of timeline at a zoom level shows
+placeholders for seconds; a tile on disk draws within a quarter of a second.
+The prewarm (`timeline/tileEngine/filmstripPrewarm.ts`) closes that gap in the
+background: it asks for every tile the project's video clips can show, in every
+composition, so the disk cache holds them before a clip scrolls or zooms into
+view.
+
+- It plans from the clips' source windows on the same time grid as the strips,
+  coarse levels first: they are few, and a strip paints a level up to three
+  steps from its target, so an interrupted pass still leaves every clip with a
+  picture.
+- Levels 12 down to 1. Level 0 holds as many tiles as all the others together
+  and is the target only at the deepest zooms; it stays extract-on-demand.
+- It goes through `getFilmstripTile` directly, not the tile engine: the tile
+  lands on disk and no bitmap is held, so the prewarm costs none of
+  `filmstrip_cache_mib`.
+- Two extractions at a time, and none started while playback runs or a strip
+  on screen has a fetch running or queued.
+- It re-plans 3 s after the project last changed and asks for a tile at most
+  once a session. A tile already on disk answers at once. A source that answers
+  `not_ready` (a proxy still pending) is skipped for the rest of the pass and
+  asked again by the next, which the proxy's landing triggers.
+- One prewarm runs however many timeline Panels are open, and it stops when
+  the last one closes.
+- The app setting `prewarm_timeline_thumbnails` (default on; Settings, beside
+  *Build 720p proxies on import*) turns it off: nothing is planned, and a pass
+  under way stops at its next tile. Turning it on plans at once.
+
+The tiles are ordinary filmstrip cache entries and age out through the disk
+LRU like any other. Rate and coverage on a real project:
+[notes/filmstrip-prewarm-2026-12-01.md](notes/filmstrip-prewarm-2026-12-01.md).
+
 ## Waveform
 
 `TimelineWaveform` with `WaveformTileProducer.ts`:

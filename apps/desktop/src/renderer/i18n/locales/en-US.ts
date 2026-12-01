@@ -2534,6 +2534,9 @@ const enUS = {
     build_quick_proxies_on_import: "Build 720p proxies on import",
     build_quick_proxies_on_import_hint:
       "Turn off if this machine plays the originals smoothly: a clip that exports from the original (Decode: “Original, proxy for preview”) then gets its 720p proxy only when “Prefer proxies for preview” is on or its Preview source is Proxy. Applies to all projects.",
+    prewarm_timeline_thumbnails: "Prepare timeline thumbnails in the background",
+    prewarm_timeline_thumbnails_hint:
+      "Extracts the pictures shown inside video clips before you scroll or zoom to them, so they appear at once. Pauses during playback. Uses the CPU for some minutes after a project opens or footage is added. Applies to all projects.",
     prebake_motifs: "Pre-bake all motif content",
     prebake_motifs_hint:
       "Bake every motif frame the timeline uses in the background.",

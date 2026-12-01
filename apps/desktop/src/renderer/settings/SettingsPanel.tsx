@@ -47,6 +47,7 @@ import {
   useTimelineWheelAxis,
   useAutoDeleteEmptyTracks,
   useBuildQuickProxiesOnImport,
+  usePrewarmTimelineThumbnails,
   useDefaultTextFont,
   useAutoInstallUpdatesOnQuit,
 } from "./appSettingsStore";
@@ -330,6 +331,7 @@ export function SettingsPanel({
               <h3>{t("settings.preview_heading")}</h3>
               <PreviewSection onError={setError} />
               <ImportQuickProxiesSection onError={setError} />
+              <TimelineThumbnailPrewarmSection onError={setError} />
               <PrebakeSection onError={setError} />
               <PreviewSnapSection onError={setError} />
               <GridOpacitySection onError={setError} />
@@ -542,6 +544,31 @@ function ImportQuickProxiesSection({ onError }: { onError: (msg: string) => void
       <span>
         <span className="settings-toggle-label">{t("settings.build_quick_proxies_on_import")}</span>
         <span className="settings-toggle-hint">{t("settings.build_quick_proxies_on_import_hint")}</span>
+      </span>
+    </label>
+  );
+}
+
+function TimelineThumbnailPrewarmSection({ onError }: { onError: (msg: string) => void }) {
+  const { t } = useTranslation();
+  const enabled = usePrewarmTimelineThumbnails();
+  return (
+    <label className="settings-toggle-row">
+      <AppSwitch
+        checked={enabled}
+        ariaLabel={t("settings.prewarm_timeline_thumbnails")}
+        onCheckedChange={async (next) => {
+          onError("");
+          try {
+            await setAppSettings({ prewarm_timeline_thumbnails: next });
+          } catch (err) {
+            onError(String(err));
+          }
+        }}
+      />
+      <span>
+        <span className="settings-toggle-label">{t("settings.prewarm_timeline_thumbnails")}</span>
+        <span className="settings-toggle-hint">{t("settings.prewarm_timeline_thumbnails_hint")}</span>
       </span>
     </label>
   );

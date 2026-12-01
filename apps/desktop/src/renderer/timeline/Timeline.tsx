@@ -160,6 +160,7 @@ import {
   useRangeReveal,
 } from "../state/rangeStore";
 import { setTimelineScrollLeftPx } from "../state/timelineScrollStore";
+import { holdFilmstripPrewarm } from "./tileEngine/filmstripPrewarm";
 import {
   registerHoldTimelineView,
   registerScrollToTime,
@@ -403,6 +404,8 @@ export const Timeline = memo(function Timeline({
       }),
     [compositionId],
   );
+
+  useEffect(() => holdFilmstripPrewarm(), []);
 
   useEffect(
     () =>

@@ -75,6 +75,11 @@ function releaseFetchSlot(): void {
   inFlight--;
   waiters.shift()?.();
 }
+/// Fetches a strip on screen is waiting on, running or queued. The prewarm
+/// (`filmstripPrewarm.ts`) stands aside while this is non-zero.
+export function filmstripFetchesInFlight(): number {
+  return inFlight + waiters.length;
+}
 
 let registered = false;
 export function registerFilmstripProducer(engine: TileEngine = tileEngine): void {

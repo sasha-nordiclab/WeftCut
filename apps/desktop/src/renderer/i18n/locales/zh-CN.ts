@@ -2275,6 +2275,9 @@ const zhCN: Resources = {
     build_quick_proxies_on_import: "导入时生成 720p 代理",
     build_quick_proxies_on_import_hint:
       "如果本机能流畅播放原始文件，可以关闭。关闭后，导出读取原始文件的片段（解码：“原始文件，预览走代理”）仅在开启“预览优先使用代理”或其预览来源为“代理”时才生成 720p 代理。适用于所有项目。",
+    prewarm_timeline_thumbnails: "后台预先生成时间线缩略图",
+    prewarm_timeline_thumbnails_hint:
+      "在你滚动或缩放到视频片段之前，预先提取片段内显示的画面，使其立即出现。播放时暂停。打开项目或添加素材后会占用 CPU 数分钟。适用于所有项目。",
     prebake_motifs: "预烘焙所有 Motif 内容",
     prebake_motifs_hint:
       "后台烘焙时间线上用到的所有 Motif 帧。",

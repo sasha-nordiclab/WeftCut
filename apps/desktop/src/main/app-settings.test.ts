@@ -500,6 +500,19 @@ describe('app-settings store', () => {
     expect(reader.get().build_quick_proxies_on_import).toBe(false)
   })
 
+  it('timeline thumbnail prewarm defaults on for old/invalid config and persists an explicit off choice', () => {
+    expect(store().get().prewarm_timeline_thumbnails).toBe(true)
+    expect(store({ [PATH]: '{ "display_mode": "AllTracks" }' }).get().prewarm_timeline_thumbnails).toBe(true)
+    expect(store({ [PATH]: '{ "prewarm_timeline_thumbnails": 0 }' }).get().prewarm_timeline_thumbnails).toBe(true)
+    const { fs } = memFs()
+    const s = createAppSettingsStore({ fs, path: PATH, dir: DIR })
+    s.apply({ prewarm_timeline_thumbnails: false })
+    const reader = createAppSettingsStore({ fs, path: PATH, dir: DIR })
+    expect(reader.get().prewarm_timeline_thumbnails).toBe(false)
+    reader.apply({ display_mode: 'AllTracks' })
+    expect(reader.get().prewarm_timeline_thumbnails).toBe(false)
+  })
+
   it('defaults when no file', () => {
     expect(store().get()).toEqual(APP_SETTINGS_DEFAULTS)
   })

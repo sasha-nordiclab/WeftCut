@@ -130,6 +130,10 @@ export const useAutoDeleteEmptyTracks = (): boolean =>
 /// (`build_quick_proxies_on_import` in `shared/app-settings.ts`).
 export const useBuildQuickProxiesOnImport = (): boolean =>
   useAppSettingsStore((s) => s.settings.build_quick_proxies_on_import);
+/// Whether filmstrip tiles are extracted ahead of the strips that show them
+/// (`prewarm_timeline_thumbnails` in `shared/app-settings.ts`).
+export const usePrewarmTimelineThumbnails = (): boolean =>
+  useAppSettingsStore((s) => s.settings.prewarm_timeline_thumbnails);
 /// Whether the timeline shows its marker lane at all — both halves of the row,
 /// glyphs and header cell alike (see `markers_visible` in
 /// `shared/app-settings.ts`).
