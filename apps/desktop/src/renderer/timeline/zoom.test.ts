@@ -7,6 +7,7 @@ import {
   steppedPxPerSec,
   zoomAnchorX,
   zoomedScrollLeft,
+  wheelZoomFactor,
 } from "./zoom";
 
 describe("fitPxPerSec", () => {
@@ -109,5 +110,20 @@ describe("zoomedScrollLeft", () => {
     expect(
       zoomedScrollLeft({ scrollLeftPx: 100, anchorX: 400, ratio: 0.5 }),
     ).toBe(-150);
+  });
+});
+
+describe("wheelZoomFactor", () => {
+  it("scales a mouse notch by the wheel's constant, with Ctrl or without", () => {
+    expect(wheelZoomFactor(-100, false)).toBeCloseTo(Math.exp(0.1));
+    expect(wheelZoomFactor(-100, true)).toBeCloseTo(Math.exp(0.1));
+  });
+
+  // A pinch frame is a few pixels with `ctrlKey` set; under the wheel's
+  // constant a whole spread moved the timeline by a few percent.
+  it("scales a trackpad pinch frame ten times faster", () => {
+    expect(wheelZoomFactor(-5, true)).toBeCloseTo(Math.exp(0.05));
+    expect(wheelZoomFactor(5, true)).toBeCloseTo(Math.exp(-0.05));
+    expect(wheelZoomFactor(-5, false)).toBeCloseTo(Math.exp(0.005));
   });
 });

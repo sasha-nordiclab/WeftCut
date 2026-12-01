@@ -754,6 +754,16 @@ lane), recomputed per gesture. Pressing into a stop does nothing. Geometry:
 `renderer/timeline/zoom.ts`; state and the `scrollLeft` write:
 `hooks/useTimelineView.ts`.
 
+A **trackpad pinch** zooms the same way, about the cursor, at the speed of the
+preview's pinch ([Preview zoom and pan](#preview-zoom-and-pan)). Chromium
+reports a pinch as a wheel event with Ctrl set and a few pixels of travel a
+frame, a tenth or less of a mouse notch, so it takes its own constant: a
+Ctrl-chorded event under 50 px of travel is a pinch frame, a larger one is a
+notch and steps as Ctrl+wheel does (`wheelZoomFactor`). A wheel that reports
+travel in small steps reads as a pinch under Ctrl; under Alt it never does.
+Wheel events outrun rendering, so each one starts from the scale the previous
+one asked for and none is dropped between two frames.
+
 A clip draws only inside its own time span, at every zoom, so it never covers
 its neighbour; one narrower than a pixel is a hairline. As it narrows it drops,
 in order, its full label, then its label and corner badges (the `⚑N` of a Group

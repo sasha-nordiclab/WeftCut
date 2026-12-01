@@ -94,3 +94,24 @@ export function zoomedScrollLeft(view: {
   const { scrollLeftPx, anchorX, ratio } = view;
   return (scrollLeftPx + anchorX) * ratio - anchorX;
 }
+
+/// Scale factor per pixel of wheel travel under Alt, or Ctrl held on a mouse
+/// wheel reporting whole notches (~100 px each, so ~10 % a notch).
+const WHEEL_ZOOM_PER_PIXEL = 0.001;
+/// A trackpad PINCH arrives as a wheel event with `ctrlKey` set and deltas an
+/// order of magnitude smaller than a notch's (a whole spread of the fingers
+/// sums to some tens of pixels), so under the wheel's constant a pinch barely
+/// moved the timeline. The preview's pinch uses the same constant
+/// (`preview/previewViewGestures.ts`), which keeps one gesture one speed in
+/// both panels.
+const PINCH_ZOOM_PER_PIXEL = 0.01;
+/// A Ctrl-chorded delta this large is a mouse notch, not a pinch frame: it
+/// keeps the wheel's constant, so Ctrl+wheel steps as it always has.
+const PINCH_MAX_DELTA_PX = 50;
+
+/// The ratio one zoom-wheel event scales the timeline by. `px` is the event's
+/// vertical travel in CSS pixels (`wheelPixels`); negative zooms in.
+export function wheelZoomFactor(px: number, ctrlKey: boolean): number {
+  const pinch = ctrlKey && Math.abs(px) < PINCH_MAX_DELTA_PX;
+  return Math.exp(-px * (pinch ? PINCH_ZOOM_PER_PIXEL : WHEEL_ZOOM_PER_PIXEL));
+}
