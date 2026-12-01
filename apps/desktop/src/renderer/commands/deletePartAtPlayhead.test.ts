@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { frameGrid, snapOnGrid } from "../grid";
 import type { LayerSummary, TrackSummary } from "../ipc";
+import { registerHoldTimelineView } from "../state/navigation";
 import { playheadTimeUs, setPlayheadTimeUs } from "../state/playheadStore";
 import { useProjectStore } from "../state/projectStore";
 import { clearLayerSelection } from "../state/selectionStore";
@@ -53,6 +54,22 @@ describe("delete start / end at the playhead", () => {
     await deleteStartToPlayhead();
     expect(sent.mock.calls.map(([args]) => args)).toEqual([{ layerIds: ["clip"], atTUs: 3 * S, part: "start", escapeLink: false }]);
     expect(playheadTimeUs()).toBe(2 * S);
+  });
+
+  // The cut moved left by the deleted second; the view moves with it, so the
+  // playhead keeps its place on screen. Deleting the end moves no playhead.
+  it("moves the timeline's view by the deleted start, and not at all for an end", async () => {
+    const held: [number, number][] = [];
+    const rootId = useProjectStore.getState().summary!.root_id;
+    const release = registerHoldTimelineView(rootId, (anchorUs, deltaUs) => held.push([anchorUs, deltaUs]));
+    setPlayheadTimeUs(3 * S);
+    sent.mockResolvedValueOnce({ at_t_us: 2 * S });
+    await deleteStartToPlayhead();
+    setPlayheadTimeUs(3 * S);
+    sent.mockResolvedValueOnce({ at_t_us: 3 * S });
+    await deleteEndFromPlayhead();
+    release();
+    expect(held).toEqual([[3 * S, -1 * S]]);
   });
 
   it("leaves the playhead at the cut after the end goes", async () => {

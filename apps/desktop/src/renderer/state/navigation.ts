@@ -66,6 +66,38 @@ export function registerScrollToTime(fn: ScrollToTimeFn): () => void {
   };
 }
 
+/// `(anchorUs, deltaUs)` — see `holdTimelineViewAcross`.
+type HoldTimelineViewFn = (anchorUs: number, deltaUs: number) => void;
+
+/// One per mounted timeline Panel, keyed like `timelineScrollStore`: several
+/// Panels can stand open, and an edit holds the view of the one it was made in.
+const holdViewFns = new Map<string, HoldTimelineViewFn>();
+
+export function registerHoldTimelineView(
+  compositionId: string | null,
+  fn: HoldTimelineViewFn,
+): () => void {
+  const key = compositionId ?? "";
+  holdViewFns.set(key, fn);
+  return () => {
+    if (holdViewFns.get(key) === fn) holdViewFns.delete(key);
+  };
+}
+
+/// For an edit that moved everything from `anchorUs` on by `deltaUs`, the
+/// playhead included (Delete start to playhead): scroll that composition's
+/// timeline by the same distance, so the playhead and the clips after it stay
+/// where the user was looking instead of the view paging after a playhead that
+/// left it. Times are on the composition's own clock. A view that lies wholly
+/// before the anchor showed nothing that moved, and is left alone.
+export function holdTimelineViewAcross(
+  compositionId: string | null,
+  anchorUs: number,
+  deltaUs: number,
+): void {
+  holdViewFns.get(compositionId ?? "")?.(anchorUs, deltaUs);
+}
+
 export function registerRevealMedia(fn: RevealMediaFn): () => void {
   revealMediaFn = fn;
   if (pendingRevealMediaId !== null) {

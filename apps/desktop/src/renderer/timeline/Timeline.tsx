@@ -161,6 +161,7 @@ import {
 } from "../state/rangeStore";
 import { setTimelineScrollLeftPx } from "../state/timelineScrollStore";
 import {
+  registerHoldTimelineView,
   registerScrollToTime,
   revealTrackInPlace,
 } from "../state/navigation";
@@ -398,6 +399,22 @@ export const Timeline = memo(function Timeline({
         root.scrollLeft = Math.max(0, x - viewport / 2);
         // Publish now rather than waiting for the scroll event's rAF, so the
         // ruler's tick window lands with the jump instead of one frame later.
+        setTimelineScrollLeftPx(compositionId, root.scrollLeft);
+      }),
+    [compositionId],
+  );
+
+  useEffect(
+    () =>
+      registerHoldTimelineView(compositionId, (anchorUs, deltaUs) => {
+        const root = rootRef.current;
+        if (!root) return;
+        const pxPerUs = pxPerSecForScrollRef.current / 1_000_000;
+        const viewEndPx = root.scrollLeft + root.clientWidth - headerColumnPx();
+        if (anchorUs * pxPerUs > viewEndPx) return;
+        root.scrollLeft += deltaUs * pxPerUs;
+        // Published now, as above: the follow reads this offset when the seek
+        // that comes with the edit lands, and must see the view already moved.
         setTimelineScrollLeftPx(compositionId, root.scrollLeft);
       }),
     [compositionId],

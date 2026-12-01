@@ -640,6 +640,14 @@ undo. Both are rebindable in Settings → Keyboard and sit in the Edit menu unde
   transition's overlap is refused, as Split refuses it.
 - **The playhead** goes to the cut after *Delete start*, where what followed now
   begins; after *Delete end* it is already there.
+- **The view holds what the user was looking at.** *Delete start* moves the
+  playhead and every clip after it left by the deleted length, so the timeline
+  scrolls by the same length in the same frame: the playhead and the clips
+  beside it keep their place on screen, and the [follow](#follow-playhead) has
+  no playhead to page after. A view lying wholly before the playhead showed
+  nothing that moved and is left alone; a view already at the timeline's start
+  cannot scroll further, and there the playhead moves instead. Code:
+  `holdTimelineViewAcross` in `renderer/state/navigation.ts`.
 - **No effect** with the playhead on a clip's edge or over nothing. The ripple's
   refusals apply unchanged, and a refused edit leaves the clip unsplit.
 

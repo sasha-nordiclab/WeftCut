@@ -8,6 +8,7 @@
 
 import { rippleDeletePart } from "../ipc";
 import { displayMode } from "../settings/appSettingsStore";
+import { holdTimelineViewAcross } from "../state/navigation";
 import { focusedPlayheadUs, seekLocalUs } from "../state/playheadProjection";
 import { currentOpenComposition } from "../state/projectStore";
 import { currentSelection, layerIdsOf } from "../state/selectionStore";
@@ -52,7 +53,13 @@ async function deletePartAtPlayhead(part: "start" | "end"): Promise<void> {
   });
   // On the composition's own clock, so a cut inside an orphan parks its own
   // playhead rather than writing a local time as the film's.
-  if (part === "start") seekLocalUs(composition.id, at_t_us);
+  if (part === "start") {
+    // The cut and everything after it moved left by the deleted length. Move
+    // the view by the same length first, so the playhead keeps its place on
+    // screen and the follow has nothing to page after.
+    holdTimelineViewAcross(composition.id, tUs, at_t_us - tUs);
+    seekLocalUs(composition.id, at_t_us);
+  }
 }
 
 export function deleteStartToPlayhead(): Promise<void> {
