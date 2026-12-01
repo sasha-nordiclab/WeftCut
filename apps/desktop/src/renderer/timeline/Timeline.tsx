@@ -500,6 +500,24 @@ export const Timeline = memo(function Timeline({
     viewportWidthPx,
   });
 
+  // The scroll range the fixed rows' scroll timeline maps onto (editor.css,
+  // `.timeline-follow-scroll-x`). Measured, since it must equal the scroller's
+  // own range to the pixel or the rows drift against the lanes with distance;
+  // before paint, so a zoom's new width and its new range land together.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const shell = shellRef.current;
+    if (!root || !shell) return;
+    // From the boxes, not `scrollWidth - clientWidth`: those are rounded to
+    // whole pixels and the range is not, and a range half a pixel long puts
+    // the rows half a pixel off at the far end.
+    const content = trackReorder.containerRef.current?.getBoundingClientRect().width ?? 0;
+    shell.style.setProperty(
+      "--timeline-max-scroll-x",
+      `${Math.max(0, content - root.getBoundingClientRect().width)}px`,
+    );
+  }, [widthPx, viewportWidthPx, headerColPx]);
+
   // Page the view to keep the playhead visible (app-level pref, default on).
   // Also gated on `visible`, like the playhead line itself: a timeline behind
   // another dock tab has nothing to keep in view.
@@ -1948,7 +1966,7 @@ export const Timeline = memo(function Timeline({
         <div
           ref={shellRef}
           data-testid="timeline-layout"
-          className={`relative grid min-h-0 min-w-0 w-full flex-1 grid-rows-[auto_auto_auto_auto_minmax(0,1fr)] overflow-hidden ${insideGroup ? "" : "bg-card"}`}
+          className={`timeline-shell relative grid min-h-0 min-w-0 w-full flex-1 grid-rows-[auto_auto_auto_auto_minmax(0,1fr)] overflow-hidden ${insideGroup ? "" : "bg-card"}`}
           // One step off the panel surface for every depth below the root, capped so
           // a deep nest cannot walk the background into the foreground. Resolve tints
           // a compound clip's timeline the same way, and it is the one signal that
@@ -1989,7 +2007,7 @@ export const Timeline = memo(function Timeline({
               pendingPlacements={pendingPlacements} pendingLayerById={pendingLayerById} onMediaDrop={onMediaDrop} />
           </TimelineFixedRow>
           <div ref={rootRef} data-testid="timeline-track-viewport"
-            className={`scrollbar-hidden relative isolate min-h-0 overflow-auto ${isLayerDragging || trackReorder.drag ? "cursor-grabbing select-none" : ""} ${heightDrag ? "cursor-ns-resize select-none" : ""} ${bladeMode ? "timeline-root-blade" : ""}`}
+            className={`timeline-track-viewport scrollbar-hidden relative isolate min-h-0 overflow-auto ${isLayerDragging || trackReorder.drag ? "cursor-grabbing select-none" : ""} ${heightDrag ? "cursor-ns-resize select-none" : ""} ${bladeMode ? "timeline-root-blade" : ""}`}
             style={armedRegion !== null ? { cursor: "not-allowed" } : undefined}
             // Capture phase, because the clip blocks stop every press they take: the
             // one press that must NOT spend the arm is a press on the armed clip, and

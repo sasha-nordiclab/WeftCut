@@ -36,7 +36,7 @@ export function TimeMarkOverlay({
       className="pointer-events-none absolute inset-y-0 right-0 z-20 overflow-hidden"
       style={{ left: headerColumnPx() }}
     >
-      <div ref={axisRef} className="absolute inset-0"
+      <div ref={axisRef} className="timeline-follow-scroll-x absolute inset-0"
         style={{ transform: `translateX(${-timelineScrollLeftPx(compositionId)}px)` }}>
         {children}
       </div>
