@@ -2007,6 +2007,7 @@ export const Timeline = memo(function Timeline({
                     compositionId={compositionId}
                     registerLaneEl={registerLaneEl}
                     pxPerSec={pxPerSec}
+                    viewportWidthPx={viewportWidthPx}
                     height={trackHeightPx(trackHeights[track.id])}
                     isExpanded={expandedTracks.has(track.id)}
                     selectedLayerId={primaryLayerId}

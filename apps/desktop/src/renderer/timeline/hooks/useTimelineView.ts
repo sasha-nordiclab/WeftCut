@@ -15,6 +15,7 @@ import {
   zoomedScrollLeft,
 } from "../zoom";
 import { wheelPixels } from "../wheelScroll";
+import { setTimelineScrollLeftPx } from "../../state/timelineScrollStore";
 import { useUiScale } from "../../settings/layoutTheme";
 import {
   loadViewState,
@@ -321,7 +322,11 @@ export function useTimelineView(opts: {
       anchorX: pending.anchorXInViewport,
       ratio: pxPerSec / pending.oldPxPerSec,
     });
-  }, [pxPerSec, rootRef]);
+    // Published now, not on the scroll event a frame later: the lanes window
+    // their clips by this offset (`laneWindow.ts`), and one frame of the new
+    // scale against the old offset is a frame of the wrong clips.
+    setTimelineScrollLeftPx(compositionId, root.scrollLeft);
+  }, [pxPerSec, rootRef, compositionId]);
 
   const toggleExpanded = useCallback(
     (id: string) =>

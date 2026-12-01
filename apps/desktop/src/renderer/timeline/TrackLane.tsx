@@ -41,11 +41,13 @@ import {
   type MediaDropSnapSetup,
 } from "./mediaDrag";
 import { ReviewCuts, ReviewFocusWash, ReviewGhosts, ReviewWasFrames } from "./ReviewMarks";
+import { inLaneWindow, useLaneWindow } from "./laneWindow";
 
 export function TrackLane({
   track,
   registerLaneEl,
   pxPerSec,
+  viewportWidthPx = 0,
   height,
   isExpanded,
   selectedLayerId,
@@ -84,6 +86,9 @@ export function TrackLane({
   /// unmount.
   registerLaneEl: (trackId: string, el: HTMLElement | null) => void;
   pxPerSec: number;
+  /// The lane's visible width; clips outside it (plus overscan) are not
+  /// mounted (`laneWindow.ts`). 0 or absent mounts every clip.
+  viewportWidthPx?: number;
   height: number;
   /// True when this track's keyframe sub-lanes are expanded — collapsed
   /// in-clip diamonds are hidden (the sub-lanes render them instead).
@@ -244,6 +249,23 @@ export function TrackLane({
     track.id,
     track.layers,
   ]);
+
+  // Only the clips near the viewport are mounted (`laneWindow.ts`). A clip the
+  // user is acting on stays mounted wherever it is: selection chrome, a drag
+  // and a pending commit all read their own block.
+  const laneBounds = useLaneWindow(compositionId, viewportWidthPx, pxPerSec);
+  const mountedLayers = useMemo(() => {
+    if (laneBounds === null) return renderedLayers;
+    const held = new Set<string>();
+    for (const subject of dragState?.subjects ?? []) held.add(subject.layerId);
+    for (const placement of pendingPlacements ?? []) held.add(placement.layerId);
+    return renderedLayers.filter(
+      (layer) =>
+        selectedLayerIds.has(layer.id) ||
+        held.has(layer.id) ||
+        inLaneWindow(laneBounds, layer.t_start_us, layer.t_end_us),
+    );
+  }, [renderedLayers, laneBounds, selectedLayerIds, dragState, pendingPlacements]);
 
   // A transition travels with its participants, including the pending commit
   // bridge. Use the same landings as the clip bodies; playback never drives it.
@@ -603,7 +625,7 @@ export function TrackLane({
           ...duplicatePreviews.map((preview) => preview.sliceLayer),
         ];
         const slices = computeLayerSlices(sliceLayers);
-        const blocks = renderedLayers.map((layer) => (
+        const blocks = mountedLayers.map((layer) => (
           <LayerBlock
             key={layer.id}
             layer={layer}

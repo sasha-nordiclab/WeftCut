@@ -731,6 +731,17 @@ resolve in `timeline/timelineDestination.ts`: the add-track strip owns only its
 visible rect; track bands count only inside the viewport and outside the header
 column.
 
+A lane mounts the clips near the viewport, not every clip on the track: the
+viewport plus one and a half viewports of overscan either side, held as a span
+of timeline time so a zoom about an on-screen anchor never needs a clip the
+lane does not have (`timeline/laneWindow.ts`). The window is replaced when the
+view comes within half a viewport of its edge, and the lanes render only then.
+A selected clip, a clip in a drag and a clip with a pending placement stay
+mounted wherever they are. Consequence: a clip off screen may have no DOM node,
+so nothing may look a clip up in the DOM by id; clip geometry comes from the
+project. A Panel with no measured width (hidden, or under jsdom) mounts
+everything. Why: [the measurement](notes/timeline-clip-window-2026-12-01.md).
+
 ## Timeline scrolling
 
 The **bare wheel scrolls time**; **Shift+wheel scrolls tracks** (Premiere's and
