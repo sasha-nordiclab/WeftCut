@@ -742,6 +742,28 @@ so nothing may look a clip up in the DOM by id; clip geometry comes from the
 project. A Panel with no measured width (hidden, or under jsdom) mounts
 everything. Why: [the measurement](notes/timeline-clip-window-2026-12-01.md).
 
+## Track heights
+
+The line under a track is a height handle along its whole length: over the lane
+and over the header column alike, centred on the line in both. What a drag does depends on the
+[track display](../CONTEXT.md):
+
+- **All Tracks**: the stack is any length, so each row has its own height
+  (24–200 px at the default theme) and a drag sets the height of the row above
+  the line. Rows that do not fit scroll.
+- **A/B Roll**: the rows are the reserved ones and at most one revealed lane, so
+  they share the track viewport's height instead of leaving it empty below
+  them, in proportion to their stored heights. A drag moves the line between
+  two rows: the upper row gains what the lower one gives up, and neither leaves
+  the 24–200 range. The last row has no handle. Rows follow the Panel when it
+  is resized; a Panel too short for every row at its minimum scrolls.
+
+One height per track is stored (`view.json`, in baseline units): All Tracks
+shows it as the row's height, A/B Roll reads it as the row's weight, so
+proportions set in one mode show up as heights in the other. Code:
+`renderer/timeline/trackFit.ts` (the shares and the moved line),
+`hooks/useHeightDrag.ts` (the gesture), `Timeline.tsx` (the measured viewport).
+
 ## Timeline scrolling
 
 The **bare wheel scrolls time**; **Shift+wheel scrolls tracks** (Premiere's and

@@ -58,6 +58,9 @@ export function useTimelineView(opts: {
   expandedTracks: Set<string>;
   toggleExpanded: (id: string) => void;
   viewportWidthPx: number;
+  /// The track viewport's height, header row and all: what the rows of an
+  /// A/B Roll timeline share (`trackFit.ts`). 0 until measured.
+  viewportHeightPx: number;
   /// Step the zoom by `steps` doublings (negative zooms out), holding
   /// `anchorTimeUs` still — the keyboard path. Stable identity: safe to hand
   /// straight to a shortcut handler.
@@ -70,6 +73,7 @@ export function useTimelineView(opts: {
   // Track ids whose keyframe sub-lanes are expanded. Persisted to view.json.
   const [expandedTracks, setExpandedTracks] = useState<Set<string>>(new Set());
   const [viewportWidthPx, setViewportWidthPx] = useState(0);
+  const [viewportHeightPx, setViewportHeightPx] = useState(0);
   // The restored scroll offset, still waiting for a lane wide enough to hold
   // it. Null once it has landed, or when there was nothing to restore.
   const [pendingScrollLeftPx, setPendingScrollLeftPx] = useState<number | null>(
@@ -138,6 +142,7 @@ export function useTimelineView(opts: {
     if (!root) return;
     const measure = () => {
       setViewportWidthPx(Math.max(0, root.clientWidth - headerColumnPx()));
+      setViewportHeightPx(root.clientHeight);
     };
     measure();
     const observer =
@@ -346,6 +351,7 @@ export function useTimelineView(opts: {
     expandedTracks,
     toggleExpanded,
     viewportWidthPx,
+    viewportHeightPx,
     zoomBySteps,
   };
 }

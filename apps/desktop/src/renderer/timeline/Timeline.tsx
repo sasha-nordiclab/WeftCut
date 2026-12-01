@@ -83,6 +83,7 @@ import {
   headerColumnPx,
   RULER_HEIGHT_PX,
   trackHeightPx,
+  minTrackHeightPx,
   computeTimelineExtent,
   indexLinks,
   indexLinkTabs,
@@ -161,6 +162,8 @@ import {
 } from "../state/rangeStore";
 import { setTimelineScrollLeftPx } from "../state/timelineScrollStore";
 import { holdFilmstripPrewarm } from "./tileEngine/filmstripPrewarm";
+import { fitTrackHeights } from "./trackFit";
+import { UI_METRICS } from "../settings/uiMetrics";
 import {
   registerHoldTimelineView,
   registerScrollToTime,
@@ -301,7 +304,7 @@ export const Timeline = memo(function Timeline({
   onMutated,
 }: TimelineProps) {
   const { t } = useTranslation();
-  useUiScale(); // header column and row heights follow the layout theme
+  const uiScale = useUiScale(); // header column and row heights follow the layout theme
   // The Review overlay's clip marks and ghosts read the Review view; a visible
   // timeline under the overlay keeps it fresh (ADR 0115: computed only while a
   // review surface shows). The leaves read their own slice of it.
@@ -358,6 +361,7 @@ export const Timeline = memo(function Timeline({
     expandedTracks,
     toggleExpanded,
     viewportWidthPx,
+    viewportHeightPx,
     zoomBySteps,
   } = useTimelineView({ compositionId, rootRef, eventRef: shellRef, tracks, durationUs });
 
@@ -942,9 +946,66 @@ export const Timeline = memo(function Timeline({
     onMutated,
   });
 
+  const firstTrackHasLinkBadge = orderedTracks[0]?.track.layers.some(
+    (layer) => (linkTabByLayerId.get(layer.id)?.hidden.length ?? 0) > 0,
+  ) ?? false;
+
+  // A/B Roll shows the reserved rows and at most one revealed lane, so the
+  // viewport below them would stand empty: the rows share its height instead,
+  // in proportion to their stored heights (`trackFit.ts`). All Tracks is a
+  // stack of any length and keeps each row's own height.
+  const fitRows = displayMode === "AbRoll" && viewportHeightPx > 0 && orderedTracks.length > 0;
+  // What the viewport's height holds besides the lanes themselves: keyframe
+  // sub-lanes, the link-badge gap, the background row's minimum. Measured,
+  // because those sizes are the layout theme's and the sub-lanes' own.
+  // Every dependency below is something that adds or removes such a piece.
+  const [fitChromePx, setFitChromePx] = useState(0);
+  const hasExpandedRow = orderedTracks.some(({ track }) => expandedTracks.has(track.id));
+  useLayoutEffect(() => {
+    const container = trackReorder.containerRef.current;
+    if (!fitRows || !container) return;
+    let chrome = 0;
+    for (const child of Array.from(container.children) as HTMLElement[]) {
+      if (getComputedStyle(child).position === "absolute") continue;
+      const lane = child.querySelector<HTMLElement>(':scope > [data-testid="track-lane"]');
+      if (lane) chrome += child.offsetHeight - lane.offsetHeight;
+      else if (child.dataset.fitFiller !== undefined) chrome += parseFloat(getComputedStyle(child).minHeight) || 0;
+      else chrome += child.offsetHeight;
+    }
+    setFitChromePx((prev) => (prev === chrome ? prev : chrome));
+    // `tracks` only while a row is expanded: sub-lanes come and go with a
+    // clip's keyframes, and nothing else an edit does changes the chrome.
+  }, [fitRows, orderedTracks.length, expandedTracks, firstTrackHasLinkBadge, viewportHeightPx, uiScale, trackReorder.containerRef, hasExpandedRow ? tracks : null]);
+  const fitHeights = useMemo(() => {
+    if (!fitRows) return null;
+    const weights = orderedTracks.map(
+      ({ track }) => trackHeights[track.id] ?? UI_METRICS.timeline.trackHeight.default,
+    );
+    const availablePx = Math.max(0, viewportHeightPx - fitChromePx);
+    const px = fitTrackHeights(weights, availablePx, minTrackHeightPx());
+    return {
+      byId: new Map(orderedTracks.map(({ track }, i) => [track.id, px[i]!])),
+      pxPerUnit: availablePx / weights.reduce((sum, w) => sum + w, 0),
+      lastId: orderedTracks[orderedTracks.length - 1]!.track.id,
+    };
+  }, [fitRows, orderedTracks, trackHeights, viewportHeightPx, fitChromePx]);
+  const rowHeightPx = (trackId: string): number =>
+    fitHeights?.byId.get(trackId) ?? trackHeightPx(trackHeights[trackId]);
+  /// The last fitted row has no line below it to move.
+  const rowResizable = (trackId: string): boolean => fitHeights?.lastId !== trackId;
+  const fitRef = useRef<{ below: (trackId: string) => string | null; pxPerUnit: number } | null>(null);
+  fitRef.current = fitHeights === null ? null : {
+    below: (trackId) => {
+      const at = orderedTracks.findIndex(({ track }) => track.id === trackId);
+      return at < 0 ? null : (orderedTracks[at + 1]?.track.id ?? null);
+    },
+    pxPerUnit: fitHeights.pxPerUnit,
+  };
+
   const { heightDrag, beginHeightDrag } = useHeightDrag({
     trackHeightsRef,
     setTrackHeights,
+    fitRef,
   });
 
   // A spawned lane carries no role, so the A/B Roll filter above would hide the clip
@@ -1881,10 +1942,6 @@ export const Timeline = memo(function Timeline({
 
   const dropSeamIntoLanePx =
     orderedTracks.length > 0 ? DROP_STRIP_SEAM_OVERLAP_PX : 0;
-  const firstTrackHasLinkBadge = orderedTracks[0]?.track.layers.some(
-    (layer) => (linkTabByLayerId.get(layer.id)?.hidden.length ?? 0) > 0,
-  ) ?? false;
-
   return (
     <MarqueeAnchorContext.Provider value={marqueeAnchor}>
       <KeyframeBatchContext.Provider value={keyframeBatch}>
@@ -1999,7 +2056,7 @@ export const Timeline = memo(function Timeline({
                         onDragStart: (e) => { if (canReorderTrack(track)) trackReorder.startDrag(index, e); },
                         onMove: (move) => trackReorder.move(track.id, move),
                       } : undefined}
-                      height={trackHeightPx(trackHeights[track.id])}
+                      height={rowHeightPx(track.id)}
                       isRevealed={displayMode === "AbRoll" && track.id === (revealedTrackId ?? null)}
                       isExpanded={expandedTracks.has(track.id)}
                       hasKeyframes={trackKeyframeProperties(track).length > 0}
@@ -2011,7 +2068,7 @@ export const Timeline = memo(function Timeline({
                     registerLaneEl={registerLaneEl}
                     pxPerSec={pxPerSec}
                     viewportWidthPx={viewportWidthPx}
-                    height={trackHeightPx(trackHeights[track.id])}
+                    height={rowHeightPx(track.id)}
                     isExpanded={expandedTracks.has(track.id)}
                     selectedLayerId={primaryLayerId}
                     selectedLayerIds={selectedLayerIds}
@@ -2042,10 +2099,26 @@ export const Timeline = memo(function Timeline({
                     isRevealed={displayMode === "AbRoll" && track.id === (revealedTrackId ?? null)}
                     isResizing={heightDrag?.trackId === track.id}
                     onHeightDragStart={beginHeightDrag(track.id)}
+                    resizable={rowResizable(track.id)}
                     fpsNum={fpsNum}
                     fpsDen={fpsDen}
                     mediaDropSnap={mediaDropSnap}
                   />
+                  {/* The lane's height handle, continued under the header, centred
+                      on the same line (the middle of the lane's 1px border). A
+                      zero-height row of its own, above the header cells: inside
+                      a header cell, the next row's header would paint over the
+                      half that crosses the line. */}
+                  {rowResizable(track.id) && (
+                    <div className="relative z-[11] col-span-2 h-0">
+                      <div className="sticky left-0 h-0" style={{ width: headerColPx }}>
+                        <div data-testid="track-header-height-handle"
+                          className={`absolute inset-x-0 -top-[0.5px] h-1.5 -translate-y-1/2 cursor-ns-resize transition-colors duration-75 hover:bg-blue-400/35 ${heightDrag?.trackId === track.id ? "bg-blue-400/35" : "bg-transparent"}`}
+                          title={t("timeline.resize_track_hint", { defaultValue: "Drag to resize this track" })}
+                          onPointerDown={beginHeightDrag(track.id)} />
+                      </div>
+                    </div>
+                  )}
                   {expandedTracks.has(track.id) && (
                     <>
                       <div className="sticky left-0 z-10 border-r border-border bg-card">
@@ -2060,7 +2133,7 @@ export const Timeline = memo(function Timeline({
                   )}
                 </div>
               ))}
-              <div className="grid min-h-4 flex-1" style={{ gridTemplateColumns: `${headerColPx}px ${widthPx}px` }}>
+              <div data-fit-filler className="grid min-h-4 flex-1" style={{ gridTemplateColumns: `${headerColPx}px ${widthPx}px` }}>
                 <div data-testid="timeline-track-header-background" className="sticky left-0 z-10 border-r border-border bg-card" />
                 <ReviewFocusExit />
                 <div data-testid="timeline-track-background" onPointerDown={(e) => beginMarquee(marqueeAnchor, "clip", e)}>

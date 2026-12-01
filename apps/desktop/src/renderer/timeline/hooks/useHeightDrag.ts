@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { usePointerGesture } from "../../hooks/usePointerGesture";
 import { trackHeightBaseline, trackHeightPx } from "../geometry";
+import { moveFitBoundary } from "../trackFit";
+import { UI_METRICS } from "../../settings/uiMetrics";
 
 interface HeightDragState {
   trackId: string;
@@ -15,11 +17,19 @@ interface HeightDragState {
 export function useHeightDrag(opts: {
   trackHeightsRef: React.MutableRefObject<Record<string, number>>;
   setTrackHeights: React.Dispatch<React.SetStateAction<Record<string, number>>>;
+  /// Set while the rows share the viewport's height (`trackFit.ts`). A drag
+  /// then moves the line between a row and the one below it, trading height
+  /// between the two; the last row has no line to move. Null: a drag sets one
+  /// row's own height.
+  fitRef?: React.MutableRefObject<{
+    below: (trackId: string) => string | null;
+    pxPerUnit: number;
+  } | null>;
 }): {
   heightDrag: { trackId: string; startY: number; startHeight: number } | null;
   beginHeightDrag: (trackId: string) => (e: React.PointerEvent) => void;
 } {
-  const { trackHeightsRef, setTrackHeights } = opts;
+  const { trackHeightsRef, setTrackHeights, fitRef } = opts;
   const [heightDrag, setHeightDrag] = useState<HeightDragState | null>(null);
   const beginGesture = usePointerGesture();
 
@@ -34,8 +44,30 @@ export function useHeightDrag(opts: {
       const current = trackHeightPx(trackHeightsRef.current[trackId]);
       const startY = e.clientY;
       const previous = trackHeightsRef.current[trackId];
+      const fit = fitRef?.current ?? null;
+      const belowId = fit?.below(trackId) ?? null;
+      if (fit !== null && belowId === null) return;
+      const previousBelow = belowId === null ? undefined : trackHeightsRef.current[belowId];
+      const { min, max, default: fallback } = UI_METRICS.timeline.trackHeight;
+      const restore = (heights: Record<string, number>, id: string, value: number | undefined) => {
+        if (value === undefined) delete heights[id];
+        else heights[id] = value;
+      };
       beginGesture(e.pointerId, {
         move: (event) => {
+          if (fit !== null && belowId !== null) {
+            // From the weights the gesture started with, so the line follows
+            // the pointer and a clamp at one end does not drift the pair.
+            const [upper, lower] = moveFitBoundary(
+              previous ?? fallback, previousBelow ?? fallback,
+              event.clientY - startY, fit.pxPerUnit, min, max,
+            );
+            setTrackHeights((prev) =>
+              prev[trackId] === upper && prev[belowId] === lower
+                ? prev
+                : { ...prev, [trackId]: upper, [belowId]: lower });
+            return;
+          }
           const next = trackHeightBaseline(current + event.clientY - startY);
           setTrackHeights((prev) => prev[trackId] === next ? prev : { ...prev, [trackId]: next });
         },
@@ -44,15 +76,15 @@ export function useHeightDrag(opts: {
           setHeightDrag(null);
           setTrackHeights((prev) => {
             const next = { ...prev };
-            if (previous === undefined) delete next[trackId];
-            else next[trackId] = previous;
+            restore(next, trackId, previous);
+            if (belowId !== null) restore(next, belowId, previousBelow);
             return next;
           });
         },
       });
       setHeightDrag({ trackId, startY, startHeight: current });
     },
-    [trackHeightsRef, setTrackHeights, beginGesture],
+    [trackHeightsRef, setTrackHeights, beginGesture, fitRef],
   );
 
   return { heightDrag, beginHeightDrag };
