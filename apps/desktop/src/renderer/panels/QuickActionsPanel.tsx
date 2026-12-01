@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { useCanEditCrop } from '../commands/cropCommands';
 import { useCropEditingStore } from '../state/cropEditingStore';
 import { useAgentActivity } from '../agent/activityStore';
@@ -192,7 +193,17 @@ interface QuickActionButtonProps {
   mode: QuickActionSection["mode"];
   tabbable: boolean;
   onFocus: () => void;
+  /// Where the tooltip opens: away from the strip's long axis, so it never
+  /// covers the neighbouring buttons.
+  tipSide: "right" | "bottom";
 }
+
+/// How long the pointer rests on a button before its tooltip opens. Short
+/// enough to read the strip by sweeping it, long enough that a click on the
+/// way to somewhere else opens nothing.
+const QUICK_ACTION_TIP_DELAY_MS = 250;
+/// After a tooltip closes, how long the next one still opens without waiting.
+const QUICK_ACTION_TIP_SWEEP_MS = 600;
 
 function QuickActionButton({
   item,
@@ -201,6 +212,7 @@ function QuickActionButton({
   mode,
   tabbable,
   onFocus,
+  tipSide,
 }: QuickActionButtonProps) {
   const { t } = useTranslation();
   const binding = useEffectiveBindings(command.actionId);
@@ -222,26 +234,43 @@ function QuickActionButton({
   // Same override shape as the hint: a state-bearing glyph where the item
   // declares one, its static icon otherwise.
   const Icon = resolveIcon(item, state);
+  // An icon is the whole button, so the tooltip is the only place its name and
+  // key are written. Not the native `title`: that one waits about a second,
+  // cannot be styled, and gives the key no emphasis.
   return (
-    <button
-      type="button"
-      data-quick-action={item.id}
-      className="weft-quick-action"
-      data-active={active ? "true" : "false"}
-      disabled={disabled}
-      tabIndex={tabbable ? 0 : -1}
-      onFocus={onFocus}
-      {...(mode === "radio"
-        ? { role: "radio", "aria-checked": active }
-        : mode === "independent"
-          ? { "aria-pressed": active }
-          : {})}
-      aria-label={label}
-      title={accelerator ? `${label} (${accelerator})` : label}
-      onClick={() => void command.run()}
-    >
-      <AppIcon icon={Icon} size="heading" aria-hidden="true" />
-    </button>
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        render={
+          <button
+            type="button"
+            data-quick-action={item.id}
+            className="weft-quick-action"
+            data-active={active ? "true" : "false"}
+            disabled={disabled}
+            tabIndex={tabbable ? 0 : -1}
+            onFocus={onFocus}
+            {...(mode === "radio"
+              ? { role: "radio", "aria-checked": active }
+              : mode === "independent"
+                ? { "aria-pressed": active }
+                : {})}
+            aria-label={label}
+            aria-description={accelerator || undefined}
+            onClick={() => void command.run()}
+          />
+        }
+      >
+        <AppIcon icon={Icon} size="heading" aria-hidden="true" />
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner side={tipSide} sideOffset={6} className="app-popup-positioner">
+          <Tooltip.Popup className="weft-quick-action-tip" data-testid="quick-action-tip">
+            <span>{label}</span>
+            {accelerator ? <kbd className="weft-quick-action-tip-key">{accelerator}</kbd> : null}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 
@@ -372,6 +401,9 @@ export function QuickActionsPanel({
 
   let index = -1;
   return (
+    // One provider for the strip: the first tooltip waits, and moving on to a
+    // neighbour while one is open shows the next at once.
+    <Tooltip.Provider delay={QUICK_ACTION_TIP_DELAY_MS} timeout={QUICK_ACTION_TIP_SWEEP_MS}>
     <div
       ref={scrollRef}
       className="weft-quick-actions"
@@ -404,11 +436,13 @@ export function QuickActionsPanel({
                 mode={section.mode}
                 tabbable={own === focusIndex}
                 onFocus={() => setFocusIndex(own)}
+                tipSide={orientation === "vertical" ? "right" : "bottom"}
               />
             );
           })}
         </div>
       ))}
     </div>
+    </Tooltip.Provider>
   );
 }
