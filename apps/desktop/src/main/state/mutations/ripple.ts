@@ -11,12 +11,12 @@
 // markers, so neither is repeated here.
 //
 // docs/features.md#ripple-delete.
-import type { Composition, Project, Uuid } from '../model'
+import type { Composition, Layer, Project, Track, Uuid } from '../model'
 import { CommandFailure } from '../errors'
 import { planRipple, planRippleGap, type RippleMove, type RippleView } from '../../../renderer/ripple/plan'
 import type { IdGen } from '../ids'
 import { applyDeleteLayer } from './delete'
-import { applyDurationAutofit, insertSorted, locateLayerIn, requireSameComposition, requireTrack } from './helpers'
+import { applyDurationAutofit, locateLayerIn, requireSameComposition, requireTrack } from './helpers'
 import { applySplitLinked } from './split'
 import { frameGrid, gridIndex, snapOnGrid, timeUsAtGridIndex } from '../snap'
 
@@ -231,15 +231,38 @@ export function applySweep(c: Composition, plannedMoves: readonly RippleMove[]):
     borrowedFrames.set(tr.id, gridIndex(fromEnd, grid) - gridIndex(fromEnd - tr.extended_us, grid))
   }
 
+  // Each mover is lifted out of its lane and put back in start order, one at a
+  // time and in plan order, exactly as `insertSorted` would place it. The
+  // lifting runs on a plain mirror of each lane (ids and starts), never on the
+  // draft: a ripple moves every clip after the cut, and locating, splicing and
+  // re-inserting each one through draft proxies costs a pass over the lane per
+  // mover in proxy reads. The draft sees two writes per mover, and its lane
+  // array is replaced only when the order changed, which a uniform shift never
+  // does.
+  interface Lane { track: Track; layers: Layer[]; ids: Uuid[]; starts: number[]; reordered: boolean }
+  const lanes: Lane[] = []
+  const laneOf = new Map<Uuid, Lane>()
+  for (const track of c.tracks) {
+    const layers = [...track.layers]
+    const lane: Lane = { track, layers, ids: layers.map((l) => l.id), starts: layers.map((l) => l.t_start_us), reordered: false }
+    lanes.push(lane)
+    for (const id of lane.ids) if (movedSet.has(id)) laneOf.set(id, lane)
+  }
   const moved: Uuid[] = []
   for (const move of plannedMoves) {
-    const loc = locateLayerIn(c, move.layer)! // a mover is a REMAINING layer, and only `deleted` was removed
-    const layer = loc.track.layers.splice(loc.layerIndex, 1)[0]
+    const lane = laneOf.get(move.layer)! // a mover is a REMAINING layer, and only `deleted` was removed
+    const from = lane.ids.indexOf(move.layer)
+    const layer = lane.layers[from]
     layer.t_start_us = move.t_start_us
     layer.t_end_us = move.t_end_us
-    insertSorted(loc.track, layer)
+    lane.layers.splice(from, 1); lane.ids.splice(from, 1); lane.starts.splice(from, 1)
+    const after = lane.starts.findIndex((start) => start > move.t_start_us)
+    const to = after < 0 ? lane.starts.length : after
+    lane.layers.splice(to, 0, layer); lane.ids.splice(to, 0, move.layer); lane.starts.splice(to, 0, move.t_start_us)
+    if (to !== from) lane.reordered = true
     moved.push(move.layer)
   }
+  for (const lane of lanes) if (lane.reordered) lane.track.layers = lane.layers
 
   for (const tr of c.transitions) {
     const frames = borrowedFrames.get(tr.id)
